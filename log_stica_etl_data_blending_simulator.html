@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística ETL & Data Blending Simulator | Portfólio Engenharia de Dados</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#060B19',
+                            900: '#0B132B',
+                            800: '#131F3E',
+                            700: '#1C2D5A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B132B;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1C2D5A;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #06b6d4;
+        }
+    </style>
+</head>
+<body class="bg-navy-950 text-slate-200 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Notificação Toast Customizada (Substitui alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Cabeçalho Executivo -->
+    <header class="bg-navy-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Logística ETL & Data Blending Simulator</h1>
+                        <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            Arquitetura Medalhão
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">Integração WMS + TMS + SAC • Monitoramento de OTIF, SLA e Frete</p>
+                </div>
+            </div>
+
+            <!-- Barra de Exportação Rápida -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="downloadBronzeJSON()" id="btn-dl-bronze" disabled class="disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Bronze (.json)
+                </button>
+                <button onclick="downloadGoldCSV()" id="btn-dl-gold" disabled class="disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Gold fato_entregas (.csv)
+                </button>
+                <button onclick="downloadPythonScript()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-md shadow-cyan-500/20 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                    Script Python (.py)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+
+        <!-- Fluxo Visual da Arquitetura Medalhão & Controles -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Etapa 1: Camada Bronze (Ingestão) -->
+            <div class="lg:col-span-5 bg-navy-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between shadow-xl">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-950/80 text-amber-400 border border-amber-700/40">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            1. CAMADA BRONZE (RAW)
+                        </span>
+                        <span class="text-xs font-mono text-slate-400">WMS + TMS + SAC</span>
+                    </div>
+                    <h2 class="text-base font-semibold text-white mb-1">Geração de Dados Brutos Simulados</h2>
+                    <p class="text-xs text-slate-400 mb-4">Cria 3 fontes isoladas contendo sujeiras reais de operação: IDs com espaços/minúsculas, fretes nulos e ocorrências.</p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <select id="order-count" class="bg-navy-950 border border-slate-700 text-slate-200 text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500">
+                        <option value="100">100 Pedidos</option>
+                        <option value="500" selected>500 Pedidos (Padrão)</option>
+                        <option value="2000">2.000 Pedidos</option>
+                    </select>
+                    <button onclick="generateBronzeData()" class="flex-1 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-navy-950 font-bold text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                        <span id="btn-gen-text">Gerar Base Bruta (500 Pedidos)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Etapa 2: Pipeline ETL (Silver -> Gold) -->
+            <div class="lg:col-span-7 bg-navy-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between shadow-xl">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-600">
+                                2. SILVER (TRUSTED)
+                            </span>
+                            <span class="text-slate-500">→</span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-950/80 text-cyan-400 border border-cyan-700/40">
+                                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                                3. GOLD (ANALYTICS)
+                            </span>
+                        </div>
+                        <span id="etl-status-badge" class="text-xs font-mono text-slate-500">Aguardando dados Bronze...</span>
+                    </div>
+                    <h2 class="text-base font-semibold text-white mb-1">Pipeline de Limpeza, Cruzamento & KPIs</h2>
+                    <p class="text-xs text-slate-400 mb-3">Padroniza chaves (`UPPER/TRIM`), imputa fretes nulos pela mediana da transportadora, executa `LEFT JOIN` e calcula OTIF/SLA.</p>
+                </div>
+
+                <!-- Terminal de Log ETL -->
+                <div id="etl-log" class="bg-navy-950 border border-slate-800/90 rounded-xl p-3 font-mono text-xs text-slate-400 h-24 overflow-y-auto mb-3 space-y-1">
+                    <div class="text-slate-500">$ pronto para iniciar pipeline ETL...</div>
+                </div>
+
+                <button onclick="runETLPipeline()" id="btn-run-etl" disabled class="w-full disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-cyan-500/20 transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    Executar Pipeline ETL (Limpeza & Cruzamento)
+                </button>
+            </div>
+        </section>
+
+        <!-- Seção de Inspeção da Camada Bronze (Tabs WMS / TMS / SAC) -->
+        <section id="bronze-section" class="hidden bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 border-b border-slate-800 pb-4">
+                <div>
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        Inspeção da Camada Bronze (Dados Brutos com Sujeira Proposital)
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Amostra dos primeiros 8 registros. Células destacadas em vermelho indicam anomalias que serão tratadas na camada Silver.</p>
+                </div>
+                
+                <!-- Abas das Fontes -->
+                <div class="flex bg-navy-950 p-1 rounded-xl border border-slate-800 self-start">
+                    <button onclick="switchBronzeTab('wms')" id="tab-wms" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 transition">
+                        WMS (Expedição) <span id="count-wms" class="ml-1 opacity-75"></span>
+                    </button>
+                    <button onclick="switchBronzeTab('tms')" id="tab-tms" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+                        TMS (Transporte) <span id="count-tms" class="ml-1 opacity-75"></span>
+                    </button>
+                    <button onclick="switchBronzeTab('sac')" id="tab-sac" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+                        SAC (Ocorrências) <span id="count-sac" class="ml-1 opacity-75"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabela Bronze Dinâmica -->
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left border-collapse text-xs font-mono">
+                    <thead id="bronze-thead" class="bg-navy-950 text-slate-400 uppercase border-b border-slate-800"></thead>
+                    <tbody id="bronze-tbody" class="divide-y divide-slate-800/60 bg-navy-900/50"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Dashboard Analítico (Camada Gold) -->
+        <section id="gold-section" class="hidden space-y-6">
+            
+            <!-- Cabeçalho & Filtros Dinâmicos -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+                        <h2 class="text-lg font-bold text-white">Dashboard Analítico — Camada Gold (`fato_entregas`)</h2>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Base consolidada Star Schema pronta para consumo em BI e tomada de decisão logística.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Centro de Distribuição</label>
+                        <select id="filter-cd" onchange="applyGoldFilters()" class="bg-navy-950 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-cyan-500">
+                            <option value="ALL">Todos os CDs</option>
+                            <option value="CD Curitiba">CD Curitiba</option>
+                            <option value="CD São Paulo">CD São Paulo</option>
+                            <option value="CD Joinville">CD Joinville</option>
+                            <option value="CD Campinas">CD Campinas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Transportadora</label>
+                        <select id="filter-transp" onchange="applyGoldFilters()" class="bg-navy-950 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-cyan-500">
+                            <option value="ALL">Todas as Transportadoras</option>
+                            <option value="Expresso Sul">Expresso Sul</option>
+                            <option value="TransBrasil">TransBrasil</option>
+                            <option value="Rápido Sul">Rápido Sul</option>
+                            <option value="LogMaster">LogMaster</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cards de KPIs Principais -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- KPI 1 -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                    <div class="text-xs text-slate-400 font-medium">Pedidos Integrados</div>
+                    <div id="kpi-total" class="text-2xl font-bold text-white mt-1 font-mono">0</div>
+                    <div class="text-[11px] text-cyan-400 mt-1">100% cruzados WMS+TMS</div>
+                </div>
+                <!-- KPI 2 -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                    <div class="text-xs text-slate-400 font-medium">% OTIF Global</div>
+                    <div id="kpi-otif" class="text-2xl font-bold text-emerald-400 mt-1 font-mono">0.0%</div>
+                    <div class="text-[11px] text-slate-400 mt-1">No prazo & sem avaria</div>
+                </div>
+                <!-- KPI 3 -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                    <div class="text-xs text-slate-400 font-medium">% SLA Pontualidade</div>
+                    <div id="kpi-sla" class="text-2xl font-bold text-cyan-400 mt-1 font-mono">0.0%</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Entrega ≤ Previsão</div>
+                </div>
+                <!-- KPI 4 -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                    <div class="text-xs text-slate-400 font-medium">Lead Time Médio</div>
+                    <div id="kpi-leadtime" class="text-2xl font-bold text-amber-400 mt-1 font-mono">0.0 d</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Separação até entrega</div>
+                </div>
+                <!-- KPI 5 -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                    <div class="text-xs text-slate-400 font-medium">Custo Médio Frete/Kg</div>
+                    <div id="kpi-custokg" class="text-2xl font-bold text-purple-400 mt-1 font-mono">R$ 0,00</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Eficiência tarifária</div>
+                </div>
+            </div>
+
+            <!-- Gráficos Interativos (Chart.js) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Gráfico de Barras: OTIF & SLA por Transportadora -->
+                <div class="lg:col-span-7 bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <h3 class="text-sm font-bold text-white mb-1">Performance por Transportadora (% OTIF vs % SLA)</h3>
+                    <p class="text-xs text-slate-400 mb-4">Comparativo de pontualidade (SLA) e entrega perfeita sem ocorrências graves (OTIF).</p>
+                    <div class="relative h-64 w-full">
+                        <canvas id="chart-transportadoras"></canvas>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Rosca: Distribuição de Falhas no OTIF -->
+                <div class="lg:col-span-5 bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <h3 class="text-sm font-bold text-white mb-1">Ofensores de Falha no OTIF</h3>
+                    <p class="text-xs text-slate-400 mb-4">Causa raiz dos pedidos que não atingiram o indicador OTIF.</p>
+                    <div class="relative h-64 w-full flex items-center justify-center">
+                        <canvas id="chart-falhas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabela Exploratória da Camada Gold -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-white">Tabela Fato Consolidada (`fato_entregas`)</h3>
+                        <p class="text-xs text-slate-400">Explore os registros cruzados, indicadores calculados e status de entrega.</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <input type="text" id="search-pedido" oninput="handleSearch()" placeholder="Buscar id_pedido (ex: PED-0042)..." class="w-full bg-navy-950 border border-slate-700 text-slate-200 text-xs rounded-xl pl-9 pr-3 py-2 focus:outline-none focus:border-cyan-500 font-mono">
+                        <svg class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-800">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-navy-950 text-slate-400 uppercase border-b border-slate-800 font-mono">
+                            <tr>
+                                <th class="py-3 px-3">ID Pedido</th>
+                                <th class="py-3 px-3">CD Origem</th>
+                                <th class="py-3 px-3">Transportadora</th>
+                                <th class="py-3 px-3 text-right">Peso (Kg)</th>
+                                <th class="py-3 px-3 text-right">Frete (R$)</th>
+                                <th class="py-3 px-3 text-right">R$/Kg</th>
+                                <th class="py-3 px-3 text-center">Lead Time</th>
+                                <th class="py-3 px-3">Ocorrência SAC</th>
+                                <th class="py-3 px-3 text-center">SLA</th>
+                                <th class="py-3 px-3 text-center">OTIF</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gold-tbody" class="divide-y divide-slate-800/60 font-mono"></tbody>
+                    </table>
+                </div>
+
+                <!-- Paginação -->
+                <div class="flex items-center justify-between mt-4 text-xs text-slate-400">
+                    <div id="pagination-info">Mostrando 0 de 0 registros</div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="changePage(-1)" id="btn-prev" class="px-3 py-1.5 rounded-lg bg-navy-950 border border-slate-700 hover:border-cyan-500 disabled:opacity-40 transition">Anterior</button>
+                        <span id="page-indicator" class="font-mono text-slate-300">Pág. 1</span>
+                        <button onclick="changePage(1)" id="btn-next" class="px-3 py-1.5 rounded-lg bg-navy-950 border border-slate-700 hover:border-cyan-500 disabled:opacity-40 transition">Próxima</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="bg-navy-900 border-t border-slate-800 py-4 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <div>Logística ETL & Data Blending Simulator • Arquitetura Medalhão (Bronze → Silver → Gold)</div>
+            <div>Pronto para portfólio GitHub & Engenharia de Dados</div>
+        </div>
+    </footer>
+
+    <!-- Lógica JavaScript Completa -->
+    <script>
+        // Estado Global da Aplicação
+        let bronzeData = { wms: [], tms: [], sac: [] };
+        let goldData = [];
+        let filteredGoldData = [];
+        let currentBronzeTab = 'wms';
+        let currentPage = 1;
+        const rowsPerPage = 10;
+
+        // Instâncias dos Gráficos
+        let chartTransportadoras = null;
+        let chartFalhas = null;
+
+        // Constantes de Domínio Logístico
+        const CDS = ['CD Curitiba', 'CD São Paulo', 'CD Joinville', 'CD Campinas'];
+        const TRANSPORTADORAS = ['Expresso Sul', 'TransBrasil', 'Rápido Sul', 'LogMaster'];
+        const OCORRENCIAS_TIPOS = ['Atraso', 'Avaria', 'Extravio', 'Sem Ocorrência'];
+
+        // Atualiza texto do botão conforme seleção
+        document.getElementById('order-count').addEventListener('change', function(e) {
+            document.getElementById('btn-gen-text').textContent = `Gerar Base Bruta (${Number(e.target.value).toLocaleString('pt-BR')} Pedidos)`;
+        });
+
+        // Sistema de Notificações Toast (Sem usar alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                amber: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+                info: 'bg-cyan-950/95 border-cyan-500/50 text-cyan-200'
+            };
+            toast.className = `pointer-events-auto border px-4 py-3 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-current"></span><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Utilitários de Data e Aleatoriedade
+        function randomChoice(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function randomFloat(min, max, decimals = 2) {
+            return Number((Math.random() * (max - min) + min).toFixed(decimals));
+        }
+
+        function addDays(dateStr, days) {
+            const d = new Date(dateStr + 'T12:00:00');
+            d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        function diffDays(startStr, endStr) {
+            const d1 = new Date(startStr + 'T12:00:00');
+            const d2 = new Date(endStr + 'T12:00:00');
+            return Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
+        }
+
+        // =========================================================================
+        // 1. GERAÇÃO DE DADOS BRUTOS (CAMADA BRONZE)
+        // =========================================================================
+        function generateBronzeData() {
+            const total = parseInt(document.getElementById('order-count').value, 10);
+            const wms = [];
+            const tms = [];
+            const sac = [];
+            let sacCounter = 1;
+
+            const baseDate = new Date('2026-10-01T12:00:00');
+
+            for (let i = 1; i <= total; i++) {
+                const cleanId = `PED-${String(i).padStart(4, '0')}`;
+                const cd = randomChoice(CDS);
+                const peso = randomFloat(1.5, 85.0, 2);
+                const cubagem = Number((peso * randomFloat(0.003, 0.008, 4)).toFixed(3));
+
+                // Data de separação aleatória nos últimos 45 dias
+                const dSepObj = new Date(baseDate);
+                dSepObj.setDate(dSepObj.getDate() + Math.floor(Math.random() * 45));
+                const dataSeparacao = dSepObj.toISOString().split('T')[0];
+
+                // 1) WMS Record
+                wms.push({
+                    id_pedido: cleanId,
+                    centro_distribuicao: cd,
+                    peso_kg: peso,
+                    cubagem_m3: cubagem,
+                    data_separacao: dataSeparacao
+                });
+
+                // 2) TMS Record (com sujeira realista em ~15% dos IDs e nulos no frete)
+                let dirtyId = cleanId;
+                const dirtyRoll = Math.random();
+                if (dirtyRoll < 0.06) {
+                    dirtyId = `  ${cleanId.toLowerCase()} `; // espaços e minúsculo
+                } else if (dirtyRoll < 0.11) {
+                    dirtyId = cleanId.replace('-', '_'); // separador errado
+                } else if (dirtyRoll < 0.16) {
+                    dirtyId = `BR-${cleanId.toLowerCase()}`; // prefixo inconsistente
+                }
+
+                const transp = randomChoice(TRANSPORTADORAS);
+                const dataColeta = addDays(dataSeparacao, Math.random() < 0.8 ? 1 : 2);
+                const prazoEstimado = Math.floor(Math.random() * 5) + 2; // 2 a 6 dias
+                const dataPrevisao = addDays(dataColeta, prazoEstimado);
+
+                // ~18% de atraso na entrega real
+                const atrasoDias = Math.random() < 0.18 ? Math.floor(Math.random() * 4) + 1 : (Math.random() < 0.3 ? -1 : 0);
+                const dataEntregaReal = addDays(dataPrevisao, atrasoDias);
+
+                // ~8% de valor_frete nulo/NaN proposital
+                const baseFrete = Number((18 + peso * randomFloat(1.1, 2.4, 2)).toFixed(2));
+                const valorFrete = Math.random() < 0.08 ? null : baseFrete;
+
+                tms.push({
+                    id_pedido: dirtyId,
+                    transportadora: transp,
+                    data_coleta: dataColeta,
+                    data_previsao: dataPrevisao,
+                    data_entrega_real: dataEntregaReal,
+                    valor_frete: valorFrete
+                });
+
+                // 3) SAC Record (presente em ~18% dos pedidos)
+                if (Math.random() < 0.18) {
+                    let tipo = 'Sem Ocorrência';
+                    if (atrasoDias > 0 && Math.random() < 0.65) {
+                        tipo = 'Atraso';
+                    } else {
+                        const r = Math.random();
+                        if (r < 0.45) tipo = 'Atraso';
+                        else if (r < 0.78) tipo = 'Avaria';
+                        else if (r < 0.92) tipo = 'Extravio';
+                        else tipo = 'Sem Ocorrência';
+                    }
+
+                    sac.push({
+                        id_ocorrencia: `SAC-${String(sacCounter++).padStart(4, '0')}`,
+                        id_pedido: Math.random() < 0.2 ? ` ${cleanId.toLowerCase()} ` : cleanId,
+                        tipo_ocorrencia: tipo,
+                        status_chamado: Math.random() < 0.7 ? 'Resolvido' : 'Em Tratativa'
+                    });
+                }
+            }
+
+            bronzeData = { wms, tms, sac };
+
+            // Atualiza UI Bronze
+            document.getElementById('bronze-section').classList.remove('hidden');
+            document.getElementById('count-wms').textContent = `(${wms.length})`;
+            document.getElementById('count-tms').textContent = `(${tms.length})`;
+            document.getElementById('count-sac').textContent = `(${sac.length})`;
+
+            switchBronzeTab('wms');
+
+            // Habilita ETL e Download Bronze
+            document.getElementById('btn-run-etl').disabled = false;
+            document.getElementById('btn-dl-bronze').disabled = false;
+            document.getElementById('etl-status-badge').textContent = 'Pronto para processar Silver/Gold';
+            document.getElementById('etl-status-badge').className = 'text-xs font-mono text-amber-400';
+
+            const logEl = document.getElementById('etl-log');
+            logEl.innerHTML = `<div class="text-amber-400">[BRONZE] Base bruta gerada com sucesso: ${wms.length} WMS, ${tms.length} TMS, ${sac.length} SAC.</div>`;
+
+            showToast(`Camada Bronze gerada (${total} pedidos com anomalias simuladas)!`, 'amber');
+        }
+
+        // Alternar Abas de Inspeção Bronze
+        function switchBronzeTab(tab) {
+            currentBronzeTab = tab;
+            ['wms', 'tms', 'sac'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+                }
+            });
+
+            const rows = bronzeData[tab].slice(0, 8);
+            const thead = document.getElementById('bronze-thead');
+            const tbody = document.getElementById('bronze-tbody');
+
+            if (!rows.length) return;
+
+            const cols = Object.keys(rows[0]);
+            thead.innerHTML = `<tr>${cols.map(c => `<th class="py-2.5 px-3">${c}</th>`).join('')}</tr>`;
+
+            tbody.innerHTML = rows.map(row => {
+                return `<tr>${cols.map(col => {
+                    const val = row[col];
+                    let isDirty = false;
+                    let displayVal = val;
+
+                    if (val === null || val === undefined || Number.isNaN(val)) {
+                        isDirty = true;
+                        displayVal = 'NULL / NaN';
+                    } else if (col === 'id_pedido' && !/^PED-\d{4}$/.test(String(val))) {
+                        isDirty = true;
+                        displayVal = `"${val}"`;
+                    }
+
+                    const cellClass = isDirty
+                        ? 'py-2 px-3 bg-rose-950/60 text-rose-300 font-semibold border-x border-rose-800/40'
+                        : 'py-2 px-3 text-slate-300';
+
+                    return `<td class="${cellClass}">${displayVal}</td>`;
+                }).join('')}</tr>`;
+            }).join('');
+        }
+
+        // =========================================================================
+        // 2. PIPELINE ETL INTERATIVO (BRONZE -> SILVER -> GOLD)
+        // =========================================================================
+        function normalizeId(rawId) {
+            if (!rawId) return '';
+            let clean = String(rawId).trim().toUpperCase();
+            clean = clean.replace(/^BR-/, '').replace('_', '-');
+            return clean;
+        }
+
+        function runETLPipeline() {
+            if (!bronzeData.wms.length) return;
+            const t0 = performance.now();
+
+            let cleanedIdsCount = 0;
+            let imputedFreightsCount = 0;
+
+            // --- CAMADA SILVER: Limpeza e Padronização ---
+            // 1. Calcular mediana do frete por transportadora no TMS
+            const freightsByTransp = {};
+            TRANSPORTADORAS.forEach(t => freightsByTransp[t] = []);
+
+            bronzeData.tms.forEach(row => {
+                if (row.valor_frete !== null && !Number.isNaN(row.valor_frete)) {
+                    freightsByTransp[row.transportadora].push(row.valor_frete);
+                }
+            });
+
+            const medianByTransp = {};
+            Object.keys(freightsByTransp).forEach(t => {
+                const sorted = freightsByTransp[t].sort((a, b) => a - b);
+                const mid = Math.floor(sorted.length / 2);
+                medianByTransp[t] = sorted.length % 2 !== 0
+                    ? sorted[mid]
+                    : Number(((sorted[mid - 1] + sorted[mid]) / 2).toFixed(2));
+            });
+
+            // 2. Mapear TMS limpo
+            const silverTmsMap = new Map();
+            bronzeData.tms.forEach(row => {
+                const normId = normalizeId(row.id_pedido);
+                if (normId !== row.id_pedido) cleanedIdsCount++;
+
+                let frete = row.valor_frete;
+                if (frete === null || Number.isNaN(frete)) {
+                    frete = medianByTransp[row.transportadora] || 45.00;
+                    imputedFreightsCount++;
+                }
+
+                silverTmsMap.set(normId, {
+                    ...row,
+                    id_pedido: normId,
+                    valor_frete: frete
+                });
+            });
+
+            // 3. Mapear SAC limpo
+            const silverSacMap = new Map();
+            bronzeData.sac.forEach(row => {
+                const normId = normalizeId(row.id_pedido);
+                if (normId !== row.id_pedido) cleanedIdsCount++;
+                silverSacMap.set(normId, {
+                    ...row,
+                    id_pedido: normId
+                });
+            });
+
+            // --- CAMADA GOLD: LEFT JOIN & Regras de Negócio ---
+            goldData = bronzeData.wms.map(wmsRow => {
+                const id = normalizeId(wmsRow.id_pedido);
+                const tmsRow = silverTmsMap.get(id);
+                const sacRow = silverSacMap.get(id);
+
+                const tipoOcorrencia = sacRow ? sacRow.tipo_ocorrencia : 'Sem Ocorrência';
+                const leadTime = diffDays(wmsRow.data_separacao, tmsRow.data_entrega_real);
+                const sla = tmsRow.data_entrega_real <= tmsRow.data_previsao ? 1 : 0;
+                const hasCriticalDamage = (tipoOcorrencia === 'Avaria' || tipoOcorrencia === 'Extravio');
+                const otif = (sla === 1 && !hasCriticalDamage) ? 1 : 0;
+                const custoPorKg = Number((tmsRow.valor_frete / wmsRow.peso_kg).toFixed(2));
+
+                return {
+                    id_pedido: id,
+                    centro_distribuicao: wmsRow.centro_distribuicao,
+                    transportadora: tmsRow.transportadora,
+                    peso_kg: wmsRow.peso_kg,
+                    cubagem_m3: wmsRow.cubagem_m3,
+                    data_separacao: wmsRow.data_separacao,
+                    data_coleta: tmsRow.data_coleta,
+                    data_previsao: tmsRow.data_previsao,
+                    data_entrega_real: tmsRow.data_entrega_real,
+                    valor_frete: tmsRow.valor_frete,
+                    custo_por_kg: custoPorKg,
+                    lead_time_dias: leadTime,
+                    tipo_ocorrencia: tipoOcorrencia,
+                    flag_sla: sla,
+                    flag_otif: otif
+                };
+            });
+
+            const elapsed = (performance.now() - t0).toFixed(2);
+
+            // Atualiza Terminal de Log ETL
+            const logEl = document.getElementById('etl-log');
+            logEl.innerHTML = `
+                <div class="text-slate-300">[SILVER] Chaves padronizadas (TRIM/UPPER/REGEX): <span class="text-cyan-400 font-bold">${cleanedIdsCount} registros corrigidos</span>.</div>
+                <div class="text-slate-300">[SILVER] Valores nulos de frete imputados via mediana: <span class="text-cyan-400 font-bold">${imputedFreightsCount} registros</span>.</div>
+                <div class="text-slate-300">[GOLD] LEFT JOIN concluído e KPIs (OTIF, SLA, Lead Time) calculados para <span class="text-emerald-400 font-bold">${goldData.length} pedidos</span>.</div>
+                <div class="text-emerald-400 font-semibold">✓ Pipeline finalizado com sucesso em ${elapsed} ms.</div>
+            `;
+            logEl.scrollTop = logEl.scrollHeight;
+
+            document.getElementById('etl-status-badge').textContent = `Concluído em ${elapsed} ms`;
+            document.getElementById('etl-status-badge').className = 'text-xs font-mono text-emerald-400 font-semibold';
+            document.getElementById('btn-dl-gold').disabled = false;
+
+            // Exibe Dashboard Gold
+            document.getElementById('gold-section').classList.remove('hidden');
+            document.getElementById('filter-cd').value = 'ALL';
+            document.getElementById('filter-transp').value = 'ALL';
+            document.getElementById('search-pedido').value = '';
+
+            applyGoldFilters();
+            showToast(`ETL concluído em ${elapsed} ms! Dashboard Gold atualizado.`, 'success');
+        }
+
+        // =========================================================================
+        // 3. DASHBOARD ANALÍTICO & FILTROS (CAMADA GOLD)
+        // =========================================================================
+        function applyGoldFilters() {
+            const cdFilter = document.getElementById('filter-cd').value;
+            const transpFilter = document.getElementById('filter-transp').value;
+            const searchVal = document.getElementById('search-pedido').value.trim().toUpperCase();
+
+            filteredGoldData = goldData.filter(row => {
+                const matchCd = cdFilter === 'ALL' || row.centro_distribuicao === cdFilter;
+                const matchTransp = transpFilter === 'ALL' || row.transportadora === transpFilter;
+                const matchSearch = !searchVal || row.id_pedido.includes(searchVal);
+                return matchCd && matchTransp && matchSearch;
+            });
+
+            currentPage = 1;
+            updateKPIs(filteredGoldData);
+            updateCharts(filteredGoldData);
+            renderGoldTable();
+        }
+
+        function handleSearch() {
+            applyGoldFilters();
+        }
+
+        function updateKPIs(data) {
+            const total = data.length;
+            if (total === 0) {
+                document.getElementById('kpi-total').textContent = '0';
+                document.getElementById('kpi-otif').textContent = '0.0%';
+                document.getElementById('kpi-sla').textContent = '0.0%';
+                document.getElementById('kpi-leadtime').textContent = '0.0 d';
+                document.getElementById('kpi-custokg').textContent = 'R$ 0,00';
+                return;
+            }
+
+            const otifSum = data.reduce((acc, r) => acc + r.flag_otif, 0);
+            const slaSum = data.reduce((acc, r) => acc + r.flag_sla, 0);
+            const leadTimeSum = data.reduce((acc, r) => acc + r.lead_time_dias, 0);
+            const custoKgSum = data.reduce((acc, r) => acc + r.custo_por_kg, 0);
+
+            document.getElementById('kpi-total').textContent = total.toLocaleString('pt-BR');
+            document.getElementById('kpi-otif').textContent = `${((otifSum / total) * 100).toFixed(1)}%`;
+            document.getElementById('kpi-sla').textContent = `${((slaSum / total) * 100).toFixed(1)}%`;
+            document.getElementById('kpi-leadtime').textContent = `${(leadTimeSum / total).toFixed(1)} d`;
+            document.getElementById('kpi-custokg').textContent = `R$ ${(custoKgSum / total).toFixed(2).replace('.', ',')}`;
+        }
+
+        function updateCharts(data) {
+            // 1. Dados por Transportadora
+            const transpLabels = TRANSPORTADORAS;
+            const otifRates = [];
+            const slaRates = [];
+
+            transpLabels.forEach(t => {
+                const subset = data.filter(r => r.transportadora === t);
+                if (subset.length === 0) {
+                    otifRates.push(0);
+                    slaRates.push(0);
+                } else {
+                    const otifPct = (subset.reduce((s, r) => s + r.flag_otif, 0) / subset.length) * 100;
+                    const slaPct = (subset.reduce((s, r) => s + r.flag_sla, 0) / subset.length) * 100;
+                    otifRates.push(Number(otifPct.toFixed(1)));
+                    slaRates.push(Number(slaPct.toFixed(1)));
+                }
+            });
+
+            if (chartTransportadoras) chartTransportadoras.destroy();
+            const ctx1 = document.getElementById('chart-transportadoras').getContext('2d');
+            chartTransportadoras = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: transpLabels,
+                    datasets: [
+                        {
+                            label: '% OTIF (Entrega Perfeita)',
+                            data: otifRates,
+                            backgroundColor: '#10b981',
+                            borderRadius: 6
+                        },
+                        {
+                            label: '% SLA (Pontualidade)',
+                            data: slaRates,
+                            backgroundColor: '#06b6d4',
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: { color: '#1e293b' },
+                            ticks: { color: '#94a3b8', callback: v => v + '%' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#cbd5e1' }
+                        }
+                    }
+                }
+            });
+
+            // 2. Dados de Falhas no OTIF
+            let falhasAtraso = 0;
+            let falhasAvaria = 0;
+            let falhasExtravio = 0;
+
+            data.forEach(r => {
+                if (r.flag_otif === 0) {
+                    if (r.tipo_ocorrencia === 'Avaria') falhasAvaria++;
+                    else if (r.tipo_ocorrencia === 'Extravio') falhasExtravio++;
+                    else falhasAtraso++;
+                }
+            });
+
+            if (chartFalhas) chartFalhas.destroy();
+            const ctx2 = document.getElementById('chart-falhas').getContext('2d');
+            chartFalhas = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Atraso na Entrega', 'Avaria de Carga', 'Extravio'],
+                    datasets: [{
+                        data: [falhasAtraso, falhasAvaria, falhasExtravio],
+                        backgroundColor: ['#f59e0b', '#f43f5e', '#8b5cf6'],
+                        borderColor: '#0B132B',
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#cbd5e1', font: { size: 11 }, padding: 15 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderGoldTable() {
+            const tbody = document.getElementById('gold-tbody');
+            const total = filteredGoldData.length;
+            const totalPages = Math.max(1, Math.ceil(total / rowsPerPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = (currentPage - 1) * rowsPerPage;
+            const pageData = filteredGoldData.slice(startIdx, startIdx + rowsPerPage);
+
+            tbody.innerHTML = pageData.map(row => {
+                const otifBadge = row.flag_otif === 1
+                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">OTIF OK</span>`
+                    : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">FALHA</span>`;
+
+                const slaBadge = row.flag_sla === 1
+                    ? `<span class="text-cyan-400 font-semibold">No Prazo</span>`
+                    : `<span class="text-amber-400 font-semibold">Atrasado</span>`;
+
+                const occClass = row.tipo_ocorrencia === 'Sem Ocorrência'
+                    ? 'text-slate-500'
+                    : 'text-amber-300 font-medium';
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-2.5 px-3 font-semibold text-white">${row.id_pedido}</td>
+                        <td class="py-2.5 px-3 text-slate-300">${row.centro_distribuicao}</td>
+                        <td class="py-2.5 px-3 text-slate-300">${row.transportadora}</td>
+                        <td class="py-2.5 px-3 text-right text-slate-300">${row.peso_kg.toFixed(1)}</td>
+                        <td class="py-2.5 px-3 text-right text-slate-300">R$ ${row.valor_frete.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right text-cyan-300">R$ ${row.custo_por_kg.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-center text-slate-300">${row.lead_time_dias} d</td>
+                        <td class="py-2.5 px-3 ${occClass}">${row.tipo_ocorrencia}</td>
+                        <td class="py-2.5 px-3 text-center">${slaBadge}</td>
+                        <td class="py-2.5 px-3 text-center">${otifBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('pagination-info').textContent = `Mostrando ${total === 0 ? 0 : startIdx + 1} a ${Math.min(startIdx + rowsPerPage, total)} de ${total} registros`;
+            document.getElementById('page-indicator').textContent = `Pág. ${currentPage} de ${totalPages}`;
+            document.getElementById('btn-prev').disabled = currentPage <= 1;
+            document.getElementById('btn-next').disabled = currentPage >= totalPages;
+        }
+
+        function changePage(delta) {
+            currentPage += delta;
+            renderGoldTable();
+        }
+
+        // =========================================================================
+        // 4. EXPORTAÇÃO DE ARQUIVOS PARA PORTFÓLIO / GITHUB
+        // =========================================================================
+        function triggerDownload(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadBronzeJSON() {
+            if (!bronzeData.wms.length) return;
+            const jsonStr = JSON.stringify(bronzeData, null, 2);
+            triggerDownload('camada_bronze_raw.json', jsonStr, 'application/json');
+            showToast('Arquivo camada_bronze_raw.json baixado!', 'amber');
+        }
+
+        function downloadGoldCSV() {
+            if (!goldData.length) return;
+            const headers = Object.keys(goldData[0]);
+            const csvRows = [
+                headers.join(';'),
+                ...goldData.map(row => headers.map(h => `"${row[h]}"`).join(';'))
+            ];
+            triggerDownload('fato_entregas_gold.csv', '\uFEFF' + csvRows.join('\n'), 'text/csv;charset=utf-8;');
+            showToast('Tabela fato_entregas_gold.csv baixada!', 'success');
+        }
+
+        function downloadPythonScript() {
+            const pyCode = `"""
+01_gerador_dados.py
+Projeto: Logistica Data Lakehouse ETL (Arquitetura Medalhao)
+Descricao: Gera bases simuladas de WMS, TMS e SAC na camada Bronze com sujeiras reais.
+"""
+
+import os
+import random
+from datetime import datetime, timedelta
+import numpy as np
+import pandas as pd
+
+# Configuracao de semente para reprodutibilidade
+random.seed(42)
+np.random.seed(42)
+
+# Criar diretorios da Arquitetura Medalhao
+os.makedirs("data/01_bronze_raw", exist_ok=True)
+os.makedirs("data/02_silver_trusted", exist_ok=True)
+os.makedirs("data/03_gold_analytics", exist_ok=True)
+
+NUM_PEDIDOS = 5000
+CDS = ["CD Curitiba", "CD Sao Paulo", "CD Joinville", "CD Campinas"]
+TRANSPORTADORAS = ["Expresso Sul", "TransBrasil", "Rapido Sul", "LogMaster"]
+
+wms_records = []
+tms_records = []
+sac_records = []
+
+data_base = datetime(2026, 10, 1)
+sac_id = 1
+
+for i in range(1, NUM_PEDIDOS + 1):
+    id_limpo = f"PED-{i:04d}"
+    cd = random.choice(CDS)
+    peso_kg = round(random.uniform(1.5, 85.0), 2)
+    cubagem_m3 = round(peso_kg * random.uniform(0.003, 0.008), 3)
+    data_sep = data_base + timedelta(days=random.randint(0, 45))
+
+    # 1. WMS (Expedicao)
+    wms_records.append({
+        "id_pedido": id_limpo,
+        "centro_distribuicao": cd,
+        "peso_kg": peso_kg,
+        "cubagem_m3": cubagem_m3,
+        "data_separacao": data_sep.strftime("%Y-%m-%d")
+    })
+
+    # 2. TMS (Transporte) - Simulando sujeira de integracao em ~15% dos IDs
+    id_sujo = id_limpo
+    r_sujeira = random.random()
+    if r_sujeira < 0.06:
+        id_sujo = f"  {id_limpo.lower()} "
+    elif r_sujeira < 0.11:
+        id_sujo = id_limpo.replace("-", "_")
+    elif r_sujeira < 0.16:
+        id_sujo = f"BR-{id_limpo.lower()}"
+
+    transp = random.choice(TRANSPORTADORAS)
+    data_coleta = data_sep + timedelta(days=1 if random.random() < 0.8 else 2)
+    prazo_dias = random.randint(2, 6)
+    data_previsao = data_coleta + timedelta(days=prazo_dias)
+
+    atraso = random.randint(1, 4) if random.random() < 0.18 else (0 if random.random() < 0.7 else -1)
+    data_entrega = data_previsao + timedelta(days=atraso)
+
+    # ~8% de valores nulos no frete
+    valor_frete = np.nan if random.random() < 0.08 else round(18 + peso_kg * random.uniform(1.1, 2.4), 2)
+
+    tms_records.append({
+        "id_pedido": id_sujo,
+        "transportadora": transp,
+        "data_coleta": data_coleta.strftime("%Y-%m-%d"),
+        "data_previsao": data_previsao.strftime("%Y-%m-%d"),
+        "data_entrega_real": data_entrega.strftime("%Y-%m-%d"),
+        "valor_frete": valor_frete
+    })
+
+    # 3. SAC (Ocorrencias em ~18% dos pedidos)
+    if random.random() < 0.18:
+        tipo_occ = random.choices(
+            ["Atraso", "Avaria", "Extravio", "Sem Ocorrencia"],
+            weights=[0.45, 0.30, 0.15, 0.10]
+        )[0]
+        sac_records.append({
+            "id_ocorrencia": f"SAC-{sac_id:04d}",
+            "id_pedido": f" {id_limpo.lower()} " if random.random() < 0.2 else id_limpo,
+            "tipo_ocorrencia": tipo_occ,
+            "status_chamado": "Resolvido" if random.random() < 0.7 else "Em Tratativa"
+        })
+        sac_id += 1
+
+# Exportando arquivos na Camada Bronze
+pd.DataFrame(wms_records).to_csv("data/01_bronze_raw/wms_expedicao.csv", index=False)
+pd.DataFrame(tms_records).to_json("data/01_bronze_raw/tms_transporte.json", orient="records", indent=2)
+pd.DataFrame(sac_records).to_excel("data/01_bronze_raw/sac_ocorrencias.xlsx", index=False)
+
+print("Camada Bronze gerada com sucesso na pasta data/01_bronze_raw/!")
+`;
+            triggerDownload('01_gerador_dados.py', pyCode, 'text/x-python');
+            showToast('Script 01_gerador_dados.py baixado para seu GitHub!', 'info');
+        }
+
+        // Inicializa automaticamente com uma carga de demonstração ao abrir
+        window.onload = function() {
+            generateBronzeData();
+        };
+    </script>
+</body>
+</html>
